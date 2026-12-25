@@ -1,0 +1,46 @@
+name: Ruby Gem Push to RubyGems.org
+
+on:
+  push:
+    tags:
+      - 'v*'
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build-and-publish:
+    name: Build + Push Gem
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.2'
+
+      - name: Build Gem
+        run: |
+          gem build bundler-vcr-inspector.gemspec
+
+      - name: Publish to RubyGems.org
+        env:
+          GEM_HOST_API_KEY: ${{ secrets.RUBYGEMS_API_KEY }}
+        run: |
+          mkdir -p ~/.gem
+          if [ -n "$GEM_HOST_API_KEY" ]; then
+            echo "---" > ~/.gem/credentials
+            echo ":rubygems_api_key: $GEM_HOST_API_KEY" >> ~/.gem/credentials
+            chmod 0600 ~/.gem/credentials
+            gem push bundler-vcr-inspector-*.gem
+            echo "✓ Successfully published to RubyGems.org!"
+          else
+            echo "ERROR: RUBYGEMS_API_KEY secret is not set in your repository secrets."
+            exit 1
+          fi
