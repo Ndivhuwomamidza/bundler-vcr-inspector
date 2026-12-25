@@ -1,0 +1,34 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require_relative "../lib/bundler/vcr/inspector"
+
+file_path = ARGV[0] || "used_cassettes.txt"
+
+unless File.exist?(file_path)
+  fallback = File.join(__dir__, "../public/assets/aistudio/used_cassettes.txt")
+  if File.exist?(fallback)
+    file_path = fallback
+  else
+    warn "Error: Cassette file '#{file_path}' not found."
+    warn "Usage: bundler-vcr-inspector [path/to/used_cassettes.txt]"
+    exit 1
+  end
+end
+
+puts "==> Analyzing Bundler VCR Cassettes: #{file_path}"
+analysis = Bundler::Vcr::Inspector.audit_file(file_path)
+summary = analysis.summary
+
+puts "Total Files:       #{summary[:total_files]}"
+puts "HTTP Pairs:        #{summary[:total_pairs]}"
+puts "Unique Gems:       #{summary[:unique_gems]}"
+puts "Categories:        #{summary[:categories].inspect}"
+puts "Hosts:             #{summary[:hosts].join(', ')}"
+puts "Pairing Integrity: #{summary[:pairing_valid] ? '100% OK' : 'FAILED'}"
+puts ""
+puts "Top Queried Gems:"
+analysis.top_gems(10).each_with_index do |(gem, data), idx|
+  downloads_note = data[:downloads].any? ? " (+#{data[:downloads].length} .gem download)" : ""
+  puts "  #{idx + 1}. #{gem.ljust(18)} : #{data[:total]} calls#{downloads_note}"
+end
